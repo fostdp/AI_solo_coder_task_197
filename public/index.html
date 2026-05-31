@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>磁共振成像梯度磁场模拟器</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🧲 磁共振成像梯度磁场模拟器</h1>
+            <p>实时模拟梯度磁场、k空间填充与图像重建过程</p>
+        </header>
+
+        <div class="main-content">
+            <aside class="control-panel">
+                <div class="panel-section">
+                    <h3>📊 序列管理</h3>
+                    <div class="sequence-controls">
+                        <select id="sequenceSelect">
+                            <option value="">-- 选择预设序列 --</option>
+                        </select>
+                        <div class="btn-group">
+                            <button id="saveSequenceBtn" class="btn btn-primary">保存序列</button>
+                            <button id="deleteSequenceBtn" class="btn btn-danger">删除</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>⚡ 梯度强度 (mT/m)</h3>
+                    <div class="slider-group">
+                        <label>X梯度 (频率编码)</label>
+                        <input type="range" id="gradientX" min="0" max="100" value="20">
+                        <span id="gradientXValue">20</span>
+                    </div>
+                    <div class="slider-group">
+                        <label>Y梯度 (相位编码)</label>
+                        <input type="range" id="gradientY" min="0" max="100" value="20">
+                        <span id="gradientYValue">20</span>
+                    </div>
+                    <div class="slider-group">
+                        <label>Z梯度 (选层)</label>
+                        <input type="range" id="gradientZ" min="0" max="50" value="5">
+                        <span id="gradientZValue">5</span>
+                    </div>
+                    <div class="slider-group">
+                        <label>梯度非线性 (失真)</label>
+                        <input type="range" id="gradientNonlinearity" min="0" max="50" value="10">
+                        <span id="gradientNonlinearityValue">10%</span>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>🔄 脉冲序列</h3>
+                    <div class="radio-group">
+                        <label><input type="radio" name="pulseSequence" value="SE" checked> 自旋回波 (SE)</label>
+                        <label><input type="radio" name="pulseSequence" value="GRE"> 梯度回波 (GRE)</label>
+                        <label><input type="radio" name="pulseSequence" value="EPI"> 回波平面 (EPI)</label>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>📐 成像参数</h3>
+                    <div class="slider-group">
+                        <label>相位编码步数</label>
+                        <input type="range" id="phaseSteps" min="32" max="256" value="128" step="16">
+                        <span id="phaseStepsValue">128</span>
+                    </div>
+                    <div class="slider-group">
+                        <label>读出点数</label>
+                        <input type="range" id="readoutPoints" min="32" max="256" value="128" step="16">
+                        <span id="readoutPointsValue">128</span>
+                    </div>
+                    <div class="slider-group">
+                        <label>TE (回波时间, ms)</label>
+                        <input type="range" id="te" min="10" max="200" value="100" step="5">
+                        <span id="teValue">100</span>
+                    </div>
+                    <div class="slider-group">
+                        <label>TR (重复时间, ms)</label>
+                        <input type="range" id="tr" min="100" max="5000" value="2000" step="100">
+                        <span id="trValue">2000</span>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>🎮 动画控制</h3>
+                    <div class="slider-group">
+                        <label>动画速度</label>
+                        <input type="range" id="animSpeed" min="1" max="20" value="5">
+                        <span id="animSpeedValue">5x</span>
+                    </div>
+                    <div class="btn-group btn-group-full">
+                        <button id="startScanBtn" class="btn btn-success">▶ 开始扫描</button>
+                        <button id="pauseScanBtn" class="btn btn-warning" disabled>⏸ 暂停</button>
+                        <button id="resetScanBtn" class="btn btn-secondary">↺ 重置</button>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>📷 图像快照</h3>
+                    <button id="saveSnapshotBtn" class="btn btn-primary btn-full">保存当前图像</button>
+                    <div id="snapshotList" class="snapshot-list"></div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>⚙️ 序列自动优化</h3>
+                    <div class="slider-group">
+                        <label>目标分辨率 (mm)</label>
+                        <input type="range" id="targetResolution" min="0.5" max="5" value="2" step="0.1">
+                        <span id="targetResolutionValue">2.0</span>
+                    </div>
+                    <div class="slider-group">
+                        <label>目标信噪比</label>
+                        <input type="range" id="targetSNR" min="10" max="100" value="30" step="5">
+                        <span id="targetSNRValue">30</span>
+                    </div>
+                    <div class="slider-group">
+                        <label>最大扫描时间 (s)</label>
+                        <input type="range" id="maxScanTime" min="30" max="600" value="300" step="30">
+                        <span id="maxScanTimeValue">300s</span>
+                    </div>
+                    <button id="optimizeBtn" class="btn btn-accent btn-full">🚀 自动优化参数</button>
+                    <div id="optimizeResult" class="result-box" style="display:none;"></div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>🔍 伪影分析</h3>
+                    <button id="analyzeBtn" class="btn btn-info btn-full">📊 分析伪影来源</button>
+                    <div id="artifactResult" class="result-box" style="display:none;"></div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>⚡ 脉冲序列编辑器</h3>
+                    <button id="openEditorBtn" class="btn btn-secondary btn-full">打开编辑器</button>
+                </div>
+
+                <div class="panel-section">
+                    <h3>🆚 图像对比</h3>
+                    <button id="openCompareBtn" class="btn btn-secondary btn-full">打开对比面板</button>
+                </div>
+            </aside>
+
+            <main class="visualization-area">
+                <div class="canvas-grid">
+                    <div class="canvas-container">
+                        <h3>梯度线圈与体模</h3>
+                        <canvas id="coilCanvas" width="400" height="400"></canvas>
+                        <div class="canvas-info">
+                            <span>磁场强度: <strong id="fieldStrength">0</strong> mT</span>
+                            <span>均匀性: <strong id="fieldUniformity">100</strong>%</span>
+                        </div>
+                    </div>
+
+                    <div class="canvas-container">
+                        <h3>k空间填充</h3>
+                        <canvas id="kspaceCanvas" width="400" height="400"></canvas>
+                        <div class="canvas-info">
+                            <span>填充进度: <strong id="kspaceProgress">0</strong>%</span>
+                            <span>当前相位线: <strong id="currentPhaseLine">0</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="canvas-container">
+                        <h3>重建图像</h3>
+                        <canvas id="imageCanvas" width="400" height="400"></canvas>
+                        <div class="canvas-info">
+                            <span>分辨率: <strong id="resolution">1.0</strong> mm</span>
+                            <span>伪影等级: <strong id="artifactLevel">0</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="canvas-container">
+                        <h3>脉冲时序图</h3>
+                        <canvas id="pulseCanvas" width="400" height="400"></canvas>
+                        <div class="canvas-info">
+                            <span>序列类型: <strong id="sequenceType">SE</strong></span>
+                            <span>扫描时间: <strong id="scanTime">0</strong> s</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="status-bar">
+                    <div class="status-item">
+                        <span class="status-label">状态:</span>
+                        <span id="statusText" class="status-value">就绪</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">总扫描时间:</span>
+                        <span id="totalScanTime" class="status-value">0 s</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">信噪比:</span>
+                        <span id="snr" class="status-value">--</span>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div id="saveModal" class="modal">
+        <div class="modal-content">
+            <h3>保存序列</h3>
+            <input type="text" id="sequenceName" placeholder="输入序列名称">
+            <div class="modal-buttons">
+                <button id="confirmSaveBtn" class="btn btn-primary">保存</button>
+                <button id="cancelSaveBtn" class="btn btn-secondary">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="sequenceEditorModal" class="modal modal-large">
+        <div class="modal-content">
+            <h3>⚡ 脉冲序列可视化编辑器</h3>
+            <div class="editor-container">
+                <div class="editor-sidebar">
+                    <div class="editor-tool">
+                        <h4>RF脉冲</h4>
+                        <button class="tool-btn" data-type="rf-90">90° RF</button>
+                        <button class="tool-btn" data-type="rf-180">180° RF</button>
+                        <button class="tool-btn" data-type="rf-slice">选层RF</button>
+                    </div>
+                    <div class="editor-tool">
+                        <h4>梯度波形</h4>
+                        <button class="tool-btn" data-type="gx-encode">Gx 编码</button>
+                        <button class="tool-btn" data-type="gy-phase">Gy 相位</button>
+                        <button class="tool-btn" data-type="gz-slice">Gz 选层</button>
+                        <button class="tool-btn" data-type="gx-rewind">Gx 回绕</button>
+                    </div>
+                    <div class="editor-tool">
+                        <h4>采集</h4>
+                        <button class="tool-btn" data-type="adc">ADC 采样</button>
+                    </div>
+                    <div class="editor-tool">
+                        <h4>操作</h4>
+                        <button id="clearTimelineBtn" class="btn btn-secondary btn-full">清空时间线</button>
+                        <button id="applySequenceBtn" class="btn btn-primary btn-full">应用序列</button>
+                    </div>
+                </div>
+                <div class="editor-main">
+                    <div class="timeline-controls">
+                        <label>时间范围: <input type="number" id="timelineDuration" value="200" min="50" max="1000"> ms</label>
+                        <label>栅格: <input type="number" id="timelineGrid" value="10" min="1" max="50"> ms</label>
+                    </div>
+                    <canvas id="timelineCanvas" width="700" height="350"></canvas>
+                    <div class="timeline-info">
+                        <span id="selectedEventInfo">点击时间线选择事件</span>
+                        <button id="deleteEventBtn" class="btn btn-danger btn-small" disabled>删除选中</button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button id="closeEditorBtn" class="btn btn-secondary">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="compareModal" class="modal modal-xl">
+        <div class="modal-content">
+            <h3>🆚 图像对比分析</h3>
+            <div class="compare-container">
+                <div class="compare-panel">
+                    <h4>图像 A (参考)</h4>
+                    <select id="compareSelectA" class="compare-select">
+                        <option value="current">当前图像</option>
+                    </select>
+                    <canvas id="compareCanvasA" width="300" height="300"></canvas>
+                    <div class="compare-info" id="compareInfoA">--</div>
+                </div>
+                <div class="compare-panel">
+                    <h4>图像 B (对比)</h4>
+                    <select id="compareSelectB" class="compare-select">
+                        <option value="">选择快照...</option>
+                    </select>
+                    <canvas id="compareCanvasB" width="300" height="300"></canvas>
+                    <div class="compare-info" id="compareInfoB">--</div>
+                </div>
+                <div class="compare-panel">
+                    <h4>差异图</h4>
+                    <div class="compare-controls">
+                        <label>模式: 
+                            <select id="diffMode">
+                                <option value="absolute">绝对差异</option>
+                                <option value="relative">相对差异</option>
+                                <option value="subtraction">图像相减</option>
+                            </select>
+                        </label>
+                    </div>
+                    <canvas id="diffCanvas" width="300" height="300"></canvas>
+                    <div class="compare-info" id="diffStats">
+                        最大差异: --<br>
+                        平均差异: --<br>
+                        PSNR: -- dB
+                    </div>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button id="refreshCompareBtn" class="btn btn-info">刷新对比</button>
+                <button id="closeCompareBtn" class="btn btn-secondary">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="mri-framework.js"></script>
+    <script src="mri-extensions.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
